@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>FilmDecks — Movie Recommendations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;min-height:100vh;font-family:'DM Sans',sans-serif;background:#0a0a0f;color:#fff;}
+
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ─── SHARED LAYOUT ─── */
+.page{display:none;min-height:100vh;}
+.page.active{display:flex;}
+
+/* ═══════════════════════════════════
+   EDITOR PAGE
+═══════════════════════════════════ */
+#editor-page{
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  padding:0;
+  position:relative;
+  z-index:1;
+  overflow-y:auto;
+  min-height:100vh;
+}
+
+/* Sticky top nav bar */
+.editor-nav{
+  position:sticky;top:0;z-index:50;
+  width:100%;
+  background:rgba(8,8,14,0.8);
+  backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid rgba(255,255,255,0.07);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 2rem;
+  height:60px;
+  flex-shrink:0;
+}
+
+.editor-nav-logo{
+  font-family:'Playfair Display',serif;
+  font-size:1.25rem;font-weight:600;
+  letter-spacing:-0.01em;
+  background:linear-gradient(135deg,#fff 40%,rgba(255,255,255,0.45));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  display:flex;align-items:center;gap:8px;
+}
+
+.editor-nav-actions{display:flex;gap:8px;align-items:center;}
+
+.nav-btn-ghost{
+  height:34px;padding:0 14px;border-radius:8px;
+  border:1px solid rgba(255,255,255,0.12);
+  background:transparent;
+  color:rgba(255,255,255,0.6);font-size:12.5px;font-weight:500;
+  cursor:pointer;transition:all 0.2s;white-space:nowrap;
+  display:flex;align-items:center;gap:6px;
+  font-family:'DM Sans',sans-serif;
+}
+.nav-btn-ghost:hover{background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.22);}
+
+.nav-btn-solid{
+  height:34px;padding:0 16px;border-radius:8px;
+  background:rgba(255,255,255,0.95);
+  border:none;
+  color:#0a0a0f;font-size:12.5px;font-weight:600;
+  cursor:pointer;transition:all 0.2s;white-space:nowrap;
+  display:flex;align-items:center;gap:6px;
+  font-family:'DM Sans',sans-serif;
+}
+.nav-btn-solid:hover{background:#fff;transform:translateY(-1px);box-shadow:0 4px 16px rgba(255,255,255,0.15);}
+
+/* Hero section */
+.editor-hero{
+  width:100%;max-width:680px;
+  padding:3.5rem 2rem 2rem;
+  margin:0 auto;
+}
+
+.editor-hero-eyebrow{
+  font-size:10px;font-weight:500;letter-spacing:0.2em;text-transform:uppercase;
+  color:rgba(255,255,255,0.35);margin-bottom:0.75rem;
+}
+
+.editor-hero-title{
+  font-family:'Playfair Display',serif;
+  font-size:2.4rem;font-weight:600;line-height:1.15;
+  letter-spacing:-0.02em;
+  background:linear-gradient(160deg,#fff 40%,rgba(255,255,255,0.4));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:0.75rem;
+}
+
+.editor-hero-sub{
+  font-size:14px;font-weight:300;
+  color:rgba(255,255,255,0.38);
+  line-height:1.6;max-width:420px;
+}
+
+/* Main content area */
+.editor-body{
+  width:100%;max-width:680px;
+  padding:0 2rem 6rem;
+  margin:0 auto;
+}
+
+.section-label{
+  font-size:10px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;
+  color:rgba(255,255,255,0.25);margin-bottom:1rem;margin-top:2rem;
+}
+
+/* Movie cards */
+.movie-list{width:100%;display:flex;flex-direction:column;gap:2px;margin-bottom:0;}
+
+.movie-item{
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.07);
+  border-radius:16px;
+  padding:1.1rem 1.2rem 1.1rem 1rem;
+  display:flex;align-items:flex-start;gap:14px;
+  transition:background 0.2s,border-color 0.2s;
+  margin-bottom:8px;
+}
+.movie-item:hover{
+  background:rgba(255,255,255,0.05);
+  border-color:rgba(255,255,255,0.13);
+}
+
+.movie-num{
+  width:26px;height:26px;border-radius:8px;
+  background:rgba(255,255,255,0.06);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:600;color:rgba(255,255,255,0.3);
+  flex-shrink:0;margin-top:3px;font-variant-numeric:tabular-nums;
+}
+
+.movie-fields{flex:1;display:flex;flex-direction:column;gap:8px;}
+
+.field-row{display:flex;align-items:center;gap:6px;}
+
+.field-label{
+  font-size:10px;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;
+  color:rgba(255,255,255,0.22);margin-bottom:2px;
+}
+
+.movie-fields input,.movie-fields textarea{
+  width:100%;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:10px;
+  padding:0.6rem 0.9rem;
+  color:#fff;
+  font-family:'DM Sans',sans-serif;
+  font-size:13.5px;
+  outline:none;
+  transition:border-color 0.2s,background 0.2s,box-shadow 0.2s;
+  resize:none;
+  line-height:1.5;
+}
+.movie-fields input:focus,.movie-fields textarea:focus{
+  border-color:rgba(255,255,255,0.25);
+  background:rgba(255,255,255,0.08);
+  box-shadow:0 0 0 3px rgba(255,255,255,0.04);
+}
+.movie-fields input::placeholder,.movie-fields textarea::placeholder{
+  color:rgba(255,255,255,0.2);font-weight:300;
+}
+
+/* Poster thumbnail */
+.poster-preview{
+  width:48px;height:66px;border-radius:10px;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.08);
+  overflow:hidden;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;color:rgba(255,255,255,0.15);
+  transition:all 0.3s;position:relative;
+}
+.poster-preview img{width:100%;height:100%;object-fit:cover;display:block;}
+.poster-preview.loaded{border-color:rgba(255,255,255,0.2);box-shadow:0 4px 16px rgba(0,0,0,0.4);}
+
+/* URL row */
+.url-row{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.07);
+  border-radius:10px;
+  padding:4px 4px 4px 10px;
+  transition:border-color 0.2s,background 0.2s;
+}
+.url-row:focus-within{
+  border-color:rgba(255,255,255,0.2);
+  background:rgba(255,255,255,0.06);
+}
+.url-row input{
+  flex:1;background:transparent!important;
+  border:none!important;border-radius:0!important;
+  padding:0.3rem 0!important;font-size:12.5px!important;
+  box-shadow:none!important;
+}
+
+.fetch-btn{
+  height:30px;padding:0 12px;border-radius:7px;
+  border:none;
+  background:rgba(255,255,255,0.1);
+  color:rgba(255,255,255,0.8);
+  font-size:11.5px;font-weight:500;
+  cursor:pointer;white-space:nowrap;
+  transition:all 0.2s;flex-shrink:0;
+  font-family:'DM Sans',sans-serif;
+}
+.fetch-btn:hover{background:rgba(255,255,255,0.18);color:#fff;}
+.fetch-btn:disabled{opacity:0.35;cursor:not-allowed;}
+
+.search-btn{
+  width:30px;height:30px;border-radius:7px;
+  border:none;
+  background:rgba(255,255,255,0.07);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;text-decoration:none;flex-shrink:0;
+  transition:all 0.2s;color:rgba(255,255,255,0.5);
+}
+.search-btn:hover{background:rgba(255,255,255,0.14);color:#fff;}
+
+.remove-btn{
+  width:26px;height:26px;border-radius:7px;
+  background:transparent;border:1px solid rgba(255,255,255,0.08);
+  color:rgba(255,255,255,0.25);font-size:14px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;margin-top:3px;
+  transition:all 0.2s;
+}
+.remove-btn:hover{background:rgba(220,50,50,0.15);border-color:rgba(220,50,50,0.3);color:#ff7070;}
+
+/* Add movie button */
+.add-btn{
+  width:100%;
+  padding:0.85rem;border-radius:12px;
+  border:1px dashed rgba(255,255,255,0.1);
+  background:transparent;color:rgba(255,255,255,0.28);
+  font-size:13px;font-weight:500;
+  cursor:pointer;transition:all 0.25s;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  font-family:'DM Sans',sans-serif;
+  margin-top:4px;
+}
+.add-btn:hover{border-color:rgba(255,255,255,0.22);color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.03);}
+.add-btn:disabled{opacity:0.2;cursor:not-allowed;}
+
+/* Footer action row */
+.action-row{
+  display:flex;gap:10px;margin-top:2rem;
+  flex-wrap:wrap;
+}
+
+.btn-primary{
+  flex:1;min-width:130px;
+  padding:0.8rem 1.4rem;border-radius:12px;
+  background:rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.14);
+  color:rgba(255,255,255,0.8);font-size:13.5px;font-weight:500;
+  cursor:pointer;transition:all 0.2s;
+  font-family:'DM Sans',sans-serif;
+}
+.btn-primary:hover{background:rgba(255,255,255,0.14);color:#fff;transform:translateY(-1px);}
+
+.btn-share{
+  flex:1;min-width:130px;
+  padding:0.8rem 1.4rem;border-radius:12px;
+  background:rgba(255,255,255,0.95);
+  border:1px solid transparent;
+  color:#0a0a0f;font-size:13.5px;font-weight:600;
+  cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font-family:'DM Sans',sans-serif;
+}
+.btn-share:hover{background:#fff;transform:translateY(-1px);box-shadow:0 6px 24px rgba(255,255,255,0.12);}
+
+/* Share link box */
+.share-box{
+  width:100%;margin-top:1rem;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:12px;padding:0.75rem 0.75rem 0.75rem 1rem;
+  display:none;align-items:center;gap:8px;
+}
+.share-box.visible{display:flex;}
+.share-label{
+  font-size:10px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;
+  color:rgba(255,255,255,0.25);margin-right:4px;white-space:nowrap;
+}
+.share-url{
+  flex:1;font-size:11.5px;color:rgba(255,255,255,0.45);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:monospace;
+}
+.copy-btn{
+  height:30px;padding:0 12px;border-radius:8px;
+  border:1px solid rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.07);
+  color:rgba(255,255,255,0.6);font-size:11px;font-weight:500;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+  transition:all 0.2s;font-family:'DM Sans',sans-serif;
+}
+.copy-btn:hover{background:rgba(255,255,255,0.14);color:#fff;}
+.copy-btn.copied{background:rgba(60,200,100,0.15);border-color:rgba(60,200,100,0.3);color:#6ee7a0;}
+
+.shorten-btn{
+  height:30px;padding:0 12px;border-radius:8px;
+  border:1px solid rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.07);
+  color:rgba(255,255,255,0.6);font-size:11px;font-weight:500;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+  transition:all 0.2s;font-family:'DM Sans',sans-serif;
+  display:flex;align-items:center;gap:5px;
+}
+.shorten-btn:hover{background:rgba(255,255,255,0.14);color:#fff;}
+.shorten-btn:disabled{opacity:0.4;cursor:not-allowed;}
+.short-url-row{
+  display:none;align-items:center;gap:8px;
+  margin-top:8px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(80,200,120,0.2);
+  border-radius:10px;padding:0.6rem 0.75rem 0.6rem 1rem;
+  width:100%;
+}
+.short-url-row.visible{display:flex;}
+.short-url-text{
+  flex:1;font-size:12px;color:rgba(255,255,255,0.7);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:monospace;font-weight:500;
+}
+.short-copy-btn{
+  height:28px;padding:0 10px;border-radius:7px;
+  border:1px solid rgba(80,200,120,0.3);
+  background:rgba(80,200,120,0.12);
+  color:#6ee7a0;font-size:11px;font-weight:500;
+  cursor:pointer;white-space:nowrap;flex-shrink:0;
+  transition:all 0.2s;font-family:'DM Sans',sans-serif;
+}
+.short-copy-btn:hover{background:rgba(80,200,120,0.22);color:#fff;}
+.short-copy-btn.copied{background:rgba(80,200,120,0.3);}
+
+/* Step hints */
+.step-hints{
+  display:flex;gap:6px;margin-bottom:2rem;flex-wrap:wrap;
+}
+.step-hint{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.07);
+  border-radius:8px;padding:6px 10px;
+  font-size:11.5px;color:rgba(255,255,255,0.3);
+  white-space:nowrap;
+}
+.step-hint-num{
+  width:16px;height:16px;border-radius:4px;
+  background:rgba(255,255,255,0.08);
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;color:rgba(255,255,255,0.4);
+  flex-shrink:0;
+}
+
+.toast{
+  position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(20px);
+  background:rgba(12,12,18,0.96);border:1px solid rgba(255,255,255,0.12);
+  border-radius:12px;padding:0.65rem 1.3rem;font-size:13px;color:rgba(255,255,255,0.88);
+  opacity:0;transition:all 0.3s ease;pointer-events:none;z-index:200;
+  backdrop-filter:blur(16px);white-space:nowrap;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ═══════════════════════════════════
+   VIEWER PAGE  (carousel)
+═══════════════════════════════════ */
+#viewer-page{
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  z-index:1;
+  min-height:100vh;
+  overflow:hidden;
+}
+
+.viewer-header{
+  position:absolute;top:1.5rem;left:50%;transform:translateX(-50%);
+  font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:600;
+  color:rgba(255,255,255,0.5);letter-spacing:0.05em;
+  white-space:nowrap;
+}
+
+.back-btn{
+  position:absolute;top:1.4rem;left:1.5rem;
+  padding:0.45rem 1rem;border-radius:10px;
+  border:1px solid rgba(255,255,255,0.14);
+  background:rgba(255,255,255,0.07);
+  color:rgba(255,255,255,0.6);font-size:12px;font-weight:500;
+  cursor:pointer;backdrop-filter:blur(8px);
+  transition:all 0.2s;z-index:10;
+}
+.back-btn:hover{background:rgba(255,255,255,0.14);color:#fff;}
+.back-btn.hidden{display:none;}
+
+.scene{
+  display:flex;flex-direction:column;align-items:center;
+  padding:2rem 1rem 2.5rem;position:relative;
+}
+
+.glow-orb{
+  position:absolute;width:340px;height:340px;border-radius:50%;
+  top:50%;left:50%;transform:translate(-50%,-54%);
+  filter:blur(70px);opacity:0.6;
+  transition:background 1s ease;pointer-events:none;z-index:0;
+}
+
+.carousel-track{
+  position:relative;width:340px;height:440px;
+  perspective:1200px;z-index:1;cursor:grab;
+}
+.carousel-track:active{cursor:grabbing;}
+
+.card{
+  position:absolute;width:240px;height:340px;border-radius:24px;
+  left:50%;top:50%;transform-origin:center center;
+  transition:all 0.6s cubic-bezier(0.34,1.56,0.64,1);
+  user-select:none;overflow:visible;
+}
+
+.card-inner{
+  width:100%;height:100%;border-radius:24px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(255,255,255,0.14) 0%,rgba(255,255,255,0.04) 100%);
+  border:1px solid rgba(255,255,255,0.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.35),inset 0 -1px 0 rgba(0,0,0,0.2),0 8px 40px rgba(0,0,0,0.55),0 2px 8px rgba(0,0,0,0.3);
+}
+
+/* Poster image layer */
+.card-poster{
+  position:absolute;inset:0;z-index:0;
+  background:#111;
+}
+.card-poster img{width:100%;height:100%;object-fit:cover;display:block;}
+
+/* Glass overlay on top of poster */
+.card-glass{
+  position:absolute;inset:0;z-index:1;
+  background:linear-gradient(135deg,rgba(255,255,255,0.10) 0%,rgba(255,255,255,0.02) 100%);
+}
+
+/* Specular shine */
+.card-inner::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:50%;
+  border-radius:24px 24px 60% 60%/24px 24px 40% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,0.22) 0%,rgba(255,255,255,0.07) 45%,transparent 100%);
+  z-index:4;pointer-events:none;
+}
+
+/* Frosted noise */
+.card-inner::before{
+  content:'';position:absolute;inset:0;border-radius:24px;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E");
+  opacity:0.45;z-index:3;pointer-events:none;mix-blend-mode:overlay;
+}
+
+.card-label{
+  position:absolute;bottom:0;left:0;right:0;
+  padding:2.5rem 1.1rem 1.2rem;z-index:5;
+  background:linear-gradient(0deg,rgba(0,0,0,0.82) 0%,rgba(0,0,0,0.3) 60%,transparent 100%);
+  border-radius:0 0 24px 24px;
+}
+.card-year{font-size:9px;font-weight:500;letter-spacing:0.18em;text-transform:uppercase;opacity:0.6;margin-bottom:4px;}
+.card-title{
+  font-family:'Playfair Display',serif;font-size:16px;font-weight:600;
+  line-height:1.2;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,0.6);
+}
+
+/* Trailer play button */
+.card-play{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:48px;height:48px;border-radius:50%;z-index:6;
+  background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.4);
+  backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:16px;opacity:0;
+  transition:opacity 0.2s;pointer-events:none;
+  text-decoration:none;
+}
+.card:hover .card-play{opacity:1;pointer-events:auto;}
+
+.card-rim{
+  position:absolute;inset:0;border-radius:24px;pointer-events:none;z-index:7;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.15);
+}
+.card-rim::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  border-radius:24px 24px 0 0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.55) 40%,rgba(255,255,255,0.55) 60%,transparent);
+}
+
+/* ── Description below deck ── */
+.card-desc-wrap{
+  position:relative;z-index:1;width:300px;text-align:center;
+  margin-top:1.8rem;min-height:72px;overflow:hidden;
+}
+.card-desc{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  transition:opacity 0.4s ease,transform 0.4s ease;
+}
+.card-desc.hidden{opacity:0;transform:translateY(10px);pointer-events:none;}
+.card-desc-title{
+  font-family:'Playfair Display',serif;font-size:17px;font-weight:600;
+  color:rgba(255,255,255,0.9);
+}
+.card-desc-body{
+  font-size:11.5px;font-weight:300;color:rgba(255,255,255,0.42);
+  letter-spacing:0.03em;line-height:1.6;
+}
+.card-desc-trailer{
+  margin-top:4px;font-size:11px;color:rgba(255,255,255,0.3);
+  text-decoration:none;letter-spacing:0.06em;text-transform:uppercase;
+  transition:color 0.2s;
+}
+.card-desc-trailer:hover{color:rgba(255,255,255,0.7);}
+
+/* ── Nav ── */
+.nav-row{
+  position:relative;z-index:1;
+  display:flex;align-items:center;gap:14px;margin-top:1.5rem;
+}
+.nav-btn{
+  width:38px;height:38px;border-radius:50%;
+  border:1px solid rgba(255,255,255,0.14);
+  background:rgba(255,255,255,0.07);backdrop-filter:blur(12px);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all 0.2s;color:rgba(255,255,255,0.75);font-size:15px;
+}
+.nav-btn:hover{background:rgba(255,255,255,0.15);transform:scale(1.06);}
+.nav-btn:active{transform:scale(0.94);}
+.nav-dots{display:flex;gap:7px;align-items:center;}
+.dot{
+  width:5px;height:5px;border-radius:50%;
+  background:rgba(255,255,255,0.28);
+  transition:all 0.35s ease;cursor:pointer;border:none;padding:0;
+}
+.dot.active{width:20px;border-radius:3px;background:rgba(255,255,255,0.82);}
+
+/* ── Empty state ── */
+.empty-state{
+  text-align:center;color:rgba(255,255,255,0.3);
+  font-size:14px;padding:3rem;
+}
+.empty-state .icon{font-size:3rem;margin-bottom:1rem;display:block;}
+
+/* ── Loader spinner ── */
+.spinner{
+  width:14px;height:14px;border:2px solid rgba(255,255,255,0.2);
+  border-top-color:rgba(255,255,255,0.7);border-radius:50%;
+  animation:spin 0.6s linear infinite;display:inline-block;vertical-align:middle;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── No poster placeholder ── */
+.no-poster{
+  width:100%;height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;font-size:32px;
+  background:linear-gradient(145deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02));
+}
+.no-poster span{font-size:11px;color:rgba(255,255,255,0.3);font-weight:400;}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="toast" id="toast"></div>
+
+<!-- ════════════ EDITOR PAGE ════════════ -->
+<div id="editor-page" class="page active">
+
+  <!-- Sticky nav -->
+  <nav class="editor-nav">
+    <div class="editor-nav-logo">🎬 FilmDecks</div>
+    <div class="editor-nav-actions">
+      <button class="nav-btn-ghost" id="previewBtn">▶ Preview</button>
+      <button class="nav-btn-solid" id="shareBtn">Share ↗</button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <div class="editor-hero">
+    <div class="editor-hero-eyebrow">Movie Recommendations</div>
+    <div class="editor-hero-title">What should<br/>they watch?</div>
+    <div class="editor-hero-sub">Add up to 5 films, paste a poster image, write a short pitch — then share a beautiful carousel with anyone.</div>
+  </div>
+
+  <!-- Body -->
+  <div class="editor-body">
+
+    <div class="step-hints">
+      <div class="step-hint"><div class="step-hint-num">1</div>Enter a title</div>
+      <div class="step-hint"><div class="step-hint-num">2</div>Paste poster URL</div>
+      <div class="step-hint"><div class="step-hint-num">3</div>Write a description</div>
+      <div class="step-hint"><div class="step-hint-num">4</div>Share</div>
+    </div>
+
+    <div class="section-label">Your picks</div>
+    <div class="movie-list" id="movieList"></div>
+    <button class="add-btn" id="addBtn">＋ Add another film</button>
+
+    <div class="action-row">
+      <button class="btn-primary" id="previewBtn2">▶ Preview Carousel</button>
+      <button class="btn-share" id="shareBtn2">🔗 Generate Share Link</button>
+    </div>
+
+    <div class="share-box" id="shareBox">
+      <span class="share-label">Link</span>
+      <div class="share-url" id="shareUrl"></div>
+      <button class="copy-btn" id="copyBtn">Copy</button>
+      <button class="shorten-btn" id="shortenBtn">✂ Shorten</button>
+    </div>
+    <div class="short-url-row" id="shortUrlRow">
+      <span class="share-label">Short</span>
+      <div class="short-url-text" id="shortUrlText"></div>
+      <button class="short-copy-btn" id="shortCopyBtn">Copy</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ VIEWER PAGE ════════════ -->
+<div id="viewer-page" class="page">
+  <button class="back-btn" id="backBtn">← Edit</button>
+  <div class="viewer-header">FilmDecks</div>
+
+  <div class="scene">
+    <div style="position:relative;">
+      <div class="glow-orb" id="glowOrb"></div>
+      <div class="carousel-track" id="track"></div>
+    </div>
+    <div class="card-desc-wrap" id="descWrap"></div>
+    <div class="nav-row">
+      <button class="nav-btn" id="prevBtn">&#8592;</button>
+      <div class="nav-dots" id="dots"></div>
+      <button class="nav-btn" id="nextBtn">&#8594;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════ */
+const YT_SEARCH  = title => `https://www.youtube.com/results?search_query=${encodeURIComponent(title+' official trailer')}`;
+const GIMG_SEARCH = title => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(title+' movie poster')}`;
+
+/* ═══════════════════════════════════════════
+   BACKGROUND CANVAS
+═══════════════════════════════════════════ */
+const canvas = document.getElementById('bg-canvas');
+const ctx    = canvas.getContext('2d');
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resizeCanvas();
+window.addEventListener('resize',resizeCanvas);
+
+function parseColor(c){
+  if(!c) return [10,10,15];
+  if(c.startsWith('#')){return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];}
+  const rgb=c.match(/rgb\((\d+),(\d+),(\d+)\)/);
+  if(rgb) return[+rgb[1],+rgb[2],+rgb[3]];
+  // Parse hsl(h,s%,l%) by rendering it on a throwaway canvas pixel
+  const hsl=c.match(/hsl\((\d+),(\d+)%,(\d+)%\)/);
+  if(hsl){
+    const tmp=document.createElement('canvas');tmp.width=tmp.height=1;
+    const tc=tmp.getContext('2d');tc.fillStyle=c;tc.fillRect(0,0,1,1);
+    const d=tc.getImageData(0,0,1,1).data;
+    return[d[0],d[1],d[2]];
+  }
+  return[10,10,15];
+}
+function lerpColor(a,b,t){
+  const ra=parseColor(a),rb=parseColor(b);
+  return`rgb(${Math.round(ra[0]+(rb[0]-ra[0])*t)},${Math.round(ra[1]+(rb[1]-ra[1])*t)},${Math.round(ra[2]+(rb[2]-ra[2])*t)})`;
+}
+
+let currentBg=['#0a0a0f','#0a0a0f','#0a0a0f'];
+let targetBg =['#0a0a0f','#0a0a0f','#0a0a0f'];
+let bgT=1;
+
+function startBgTransition(colors){
+  currentBg=currentBg.map((c,i)=>lerpColor(c,targetBg[i],bgT));
+  targetBg=colors||['#0a0a0f','#0a0a0f','#0a0a0f'];
+  bgT=0;
+}
+
+function drawBg(){
+  bgT=Math.min(1,bgT+0.018);
+  const t=bgT*bgT*(3-2*bgT);
+  const w=canvas.width,h=canvas.height;
+  const c0=lerpColor(currentBg[0],targetBg[0],t);
+  const c1=lerpColor(currentBg[1],targetBg[1],t);
+  const c2=lerpColor(currentBg[2],targetBg[2],t);
+  const g=ctx.createRadialGradient(w*.5,h*.3,0,w*.5,h*.5,w*1.3);
+  g.addColorStop(0,c1);g.addColorStop(0.35,c0);g.addColorStop(1,c2);
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  // Second accent sweep from bottom-left
+  const g2=ctx.createRadialGradient(w*.15,h*.85,0,w*.15,h*.85,w*1.1);
+  g2.addColorStop(0,c0);g2.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.globalAlpha=0.5;ctx.fillStyle=g2;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
+  // Top-right accent
+  const g3=ctx.createRadialGradient(w*.85,h*.15,0,w*.85,h*.15,w*.8);
+  g3.addColorStop(0,c1);g3.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.globalAlpha=0.3;ctx.fillStyle=g3;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
+  // Soft vignette only
+  const v=ctx.createRadialGradient(w*.5,h*.5,h*.1,w*.5,h*.5,h*.9);
+  v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.3)');
+  ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
+}
+(function animBg(){drawBg();requestAnimationFrame(animBg);})();
+
+/* ═══════════════════════════════════════════
+   COLOR EXTRACTION
+   Uses wsrv.nl free image proxy which adds
+   CORS headers to any image URL, then samples
+   pixels via canvas.
+═══════════════════════════════════════════ */
+async function extractColorsFromUrl(url){
+  // wsrv.nl proxies any image with open CORS headers
+  // Resize to 1x1 to get the average color instantly
+  const proxy1 = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=1&h=1&output=png`;
+  const proxy16= `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=16&h=24&output=png`;
+
+  try{
+    // First get the single average color
+    const avg = await sampleProxy(proxy1, 1, 1);
+    // Then get a 16x24 sample for top/mid/bottom split
+    const sections = await sampleProxy(proxy16, 16, 24);
+    if(!avg && !sections) return null;
+
+    function darken([r,g,b], f){ return `rgb(${Math.round(r*f)},${Math.round(g*f)},${Math.round(b*f)})`; }
+    function avgSection(data, W, yStart, yEnd){
+      let r=0,g=0,b=0,n=0;
+      for(let y=yStart;y<yEnd;y++) for(let x=0;x<W;x++){
+        const i=(y*W+x)*4;
+        r+=data[i];g+=data[i+1];b+=data[i+2];n++;
+      }
+      return n?[Math.round(r/n),Math.round(g/n),Math.round(b/n)]:[30,30,60];
+    }
+
+    if(sections){
+      const {data,W,H} = sections;
+      const top    = avgSection(data,W,0,Math.floor(H/3));
+      const mid    = avgSection(data,W,Math.floor(H/3),Math.floor(2*H/3));
+      const bottom = avgSection(data,W,Math.floor(2*H/3),H);
+      return [darken(top,0.7), darken(mid,0.85), darken(bottom,0.6)];
+    }
+    // Fallback: use the single pixel for all three with slight variation
+    const [r,g,b] = avg;
+    return [darken([r,g,b],0.7), darken([r,g,b],0.85), darken([r,g,b],0.55)];
+  }catch(e){ return null; }
+}
+
+async function sampleProxy(proxyUrl, W, H){
+  return new Promise(resolve=>{
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = ()=>{
+      try{
+        const c = document.createElement('canvas');
+        c.width=W; c.height=H;
+        const cx = c.getContext('2d');
+        cx.drawImage(img,0,0,W,H);
+        const d = cx.getImageData(0,0,W,H);
+        if(W===1 && H===1) resolve([d.data[0],d.data[1],d.data[2]]);
+        else resolve({data:d.data, W, H});
+      }catch(e){ resolve(null); }
+    };
+    img.onerror = ()=> resolve(null);
+    img.src = proxyUrl;
+  });
+}
+
+// Derive a consistent dark colour palette from a title string (fallback only)
+function colorPaletteFromTitle(title){
+  let hash=0;
+  for(let i=0;i<title.length;i++) hash=title.charCodeAt(i)+(hash<<5)-hash;
+  const hue=Math.abs(hash)%360;
+  function hsl(h,s,l){ return`hsl(${h},${s}%,${l}%)`; }
+  return[hsl(hue,60,22), hsl((hue+30)%360,55,28), hsl((hue-20+360)%360,50,16)];
+}
+
+function glowFromColors(colors){
+  // Use the mid color, boost saturation for a vivid glow
+  const c=parseColor(colors[1]||colors[0]);
+  const r=c[0],g=c[1],b=c[2];
+  const max=Math.max(r,g,b)||1;
+  const boost=Math.min(255/max,5.0); // brighten up to 5x for vivid glow
+  return`rgb(${Math.min(255,Math.round(r*boost))},${Math.min(255,Math.round(g*boost))},${Math.min(255,Math.round(b*boost))})`;
+}
+
+/* ═══════════════════════════════════════════
+   EDITOR STATE
+═══════════════════════════════════════════ */
+let movies=[]; // [{title, desc, poster, year, trailerUrl, bgColors, glowColor}]
+
+function createMovieRow(index){
+  const item=document.createElement('div');
+  item.className='movie-item';
+  item.dataset.index=index;
+  item.innerHTML=`
+    <div class="poster-preview" title="Poster">🎬</div>
+    <div class="movie-fields">
+      <input type="text" class="title-input" placeholder="Movie title  (e.g. Interstellar)" autocomplete="off"/>
+      <div class="url-row">
+        <input type="url" class="url-input" placeholder="Paste poster image URL…" autocomplete="off"/>
+        <button class="fetch-btn" title="Load poster">Load</button>
+        <a class="search-btn" href="#" target="_blank" rel="noopener" title="Search for poster">🔍</a>
+      </div>
+      <textarea class="desc-input" rows="2" placeholder="Write a short pitch for this film…"></textarea>
+    </div>
+    <button class="remove-btn" title="Remove">×</button>`;
+
+  const titleInput=item.querySelector('.title-input');
+  const urlInput  =item.querySelector('.url-input');
+  const descInput =item.querySelector('.desc-input');
+  const fetchBtn  =item.querySelector('.fetch-btn');
+  const searchBtn =item.querySelector('.search-btn');
+  const preview   =item.querySelector('.poster-preview');
+  const removeBtn =item.querySelector('.remove-btn');
+
+  // Update search link and trailerUrl whenever title changes
+  titleInput.addEventListener('input',()=>{
+    const t=titleInput.value.trim();
+    searchBtn.href=t?GIMG_SEARCH(t):'#';
+    const idx=+item.dataset.index;
+    if(movies[idx]){
+      movies[idx].title=t;
+      movies[idx].trailerUrl=t?YT_SEARCH(t):'';
+    }
+  });
+
+  // Load poster from pasted URL
+  async function loadPosterFromUrl(url){
+    if(!url){showToast('Paste a poster image URL first');return;}
+    fetchBtn.disabled=true;
+    fetchBtn.textContent='…';
+
+    // Step 1: Show the poster image immediately (no crossOrigin — loads for any URL)
+    const displayImg=new Image();
+    displayImg.style.cssText='width:100%;height:100%;object-fit:cover;display:block;';
+
+    await new Promise((resolve)=>{
+      displayImg.onload=resolve;
+      displayImg.onerror=()=>{
+        showToast('Could not load image — check the URL is a direct image link (.jpg/.png)');
+        fetchBtn.disabled=false; fetchBtn.textContent='Load';
+        resolve('error');
+      };
+      displayImg.src=url;
+    });
+
+    if(!displayImg.complete||displayImg.naturalWidth===0){return;}
+
+    preview.innerHTML='';
+    preview.appendChild(displayImg);
+
+    const t=titleInput.value.trim();
+
+    // Step 2: Extract colors via wsrv.nl CORS proxy
+    fetchBtn.textContent='🎨';
+    let bg = await extractColorsFromUrl(url);
+    const usedRealColors = !!bg;
+
+    // Step 3: Fall back to title-hash palette if proxy was unavailable
+    if(!bg) bg = colorPaletteFromTitle(t);
+
+    const glow = glowFromColors(bg);
+
+    const idx=+item.dataset.index;
+    while(movies.length<=idx)movies.push({title:'',desc:'',poster:null,year:'',trailerUrl:'',bgColors:['#1a1a2e','#16213e','#0f3460'],glowColor:'rgb(60,80,160)'});
+    movies[idx]={
+      title:t,
+      desc:descInput.value.trim(),
+      poster:url,
+      year:'',
+      trailerUrl:t?YT_SEARCH(t):'',
+      bgColors:bg,
+      glowColor:glow,
+    };
+    showToast(usedRealColors ? '✓ Colors extracted from poster!' : '✓ Poster loaded!');
+    fetchBtn.disabled=false; fetchBtn.textContent='Load';
+  }
+
+  fetchBtn.addEventListener('click',()=>loadPosterFromUrl(urlInput.value.trim()));
+  urlInput.addEventListener('keydown',e=>{if(e.key==='Enter')loadPosterFromUrl(urlInput.value.trim());});
+  // Also auto-load when a URL is pasted
+  urlInput.addEventListener('paste',e=>{
+    setTimeout(()=>loadPosterFromUrl(urlInput.value.trim()),50);
+  });
+
+  // Sync desc
+  descInput.addEventListener('input',()=>{
+    const idx=+item.dataset.index;
+    if(movies[idx])movies[idx].desc=descInput.value.trim();
+  });
+
+  // Remove
+  removeBtn.addEventListener('click',()=>{
+    const idx=+item.dataset.index;
+    movies.splice(idx,1);
+    renderMovieList();
+  });
+
+  return item;
+}
+
+function setPosterFallback(item,index,t,data){
+  const preview=item.querySelector('.poster-preview');
+  preview.innerHTML='🎬';
+  const idx=+item.dataset.index;
+  while(movies.length<=idx)movies.push({title:'',desc:'',poster:null,year:'',trailerUrl:'',bgColors:['#1a1a2e','#16213e','#0f3460'],glowColor:'rgb(60,80,160)'});
+  const descInput=item.querySelector('.desc-input');
+  const titleVal=(data&&data.Title)||t;
+  movies[idx]={
+    title:titleVal,
+    desc:descInput.value.trim(),
+    poster:null,
+    year:(data&&data.Year)||'',
+    trailerUrl:YT_SEARCH(titleVal),
+    bgColors:['#1a1a2e','#16213e','#0f3460'],
+    glowColor:'rgb(60,80,160)',
+  };
+}
+
+function renderMovieList(){
+  const list=document.getElementById('movieList');
+  list.innerHTML='';
+  movies.forEach((_,i)=>{
+    list.appendChild(createMovieRow(i));
+  });
+  // Re-populate inputs
+  movies.forEach((m,i)=>{
+    const row=list.children[i];
+    if(!row)return;
+    row.querySelector('.title-input').value=m.title||'';
+    row.querySelector('.desc-input').value=m.desc||'';
+    row.querySelector('.url-input').value=m.poster||'';
+    if(m.title)row.querySelector('.search-btn').href=GIMG_SEARCH(m.title);
+    if(m.poster){
+      const prev=row.querySelector('.poster-preview');
+      const img=document.createElement('img');
+      img.src=m.poster;img.style.cssText='width:100%;height:100%;object-fit:cover;display:block;';
+      prev.innerHTML='';prev.appendChild(img);prev.classList.add('loaded');
+    }
+  });
+  const addBtn=document.getElementById('addBtn');
+  if(addBtn){addBtn.disabled=movies.length>=5;addBtn.style.display=movies.length>=5?'none':'flex';}
+}
+
+document.getElementById('addBtn').addEventListener('click',()=>{
+  if(movies.length>=5)return;
+  movies.push({title:'',desc:'',poster:null,year:'',trailerUrl:'',bgColors:['#1a1a2e','#16213e','#0f3460'],glowColor:'rgb(60,80,160)'});
+  renderMovieList();
+});
+
+// Init with one empty row
+movies=[{title:'',desc:'',poster:null,year:'',trailerUrl:'',bgColors:['#1a1a2e','#16213e','#0f3460'],glowColor:'rgb(60,80,160)'}];
+renderMovieList();
+
+/* ═══════════════════════════════════════════
+   SHARE LINK
+═══════════════════════════════════════════ */
+function buildShareData(){
+  const valid=movies.filter(m=>m&&m.title);
+  return valid.map(m=>({
+    t:m.title||'',
+    d:m.desc||'',
+    p:m.poster||'',
+    y:m.year||'',
+    tr:m.trailerUrl||'',
+    bg:m.bgColors||['#1a1a2e','#16213e','#0f3460'],
+    gl:m.glowColor||'rgb(60,80,160)',
+  }));
+}
+
+// Wire duplicate buttons (nav + footer)
+function doShare(){
+  const data=buildShareData();
+  if(!data.length){showToast('Add at least one movie with a title');return;}
+  const encoded=btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  const url=`${location.href.split('#')[0]}#view=${encoded}`;
+  document.getElementById('shareUrl').textContent=url;
+  document.getElementById('shareBox').classList.add('visible');
+}
+doShare.__isFn=true;
+
+document.getElementById('shareBtn').addEventListener('click', doShare);
+document.getElementById('shareBtn2')?.addEventListener('click', doShare);
+document.getElementById('copyBtn').addEventListener('click',()=>{
+  const url=document.getElementById('shareUrl').textContent;
+  navigator.clipboard.writeText(url).then(()=>{
+    const btn=document.getElementById('copyBtn');
+    btn.textContent='Copied!';btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied');},2000);
+  });
+});
+
+document.getElementById('shortenBtn').addEventListener('click',async()=>{
+  const longUrl=document.getElementById('shareUrl').textContent;
+  if(!longUrl){showToast('Generate a share link first');return;}
+  const btn=document.getElementById('shortenBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span> Shortening…';
+  try{
+    // TinyURL API — free, no key needed
+    const res=await fetch(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(longUrl)}`);
+    if(!res.ok) throw new Error('API error');
+    const short=await res.text();
+    if(!short.startsWith('https://tinyurl.com')) throw new Error('Bad response');
+    document.getElementById('shortUrlText').textContent=short;
+    document.getElementById('shortUrlRow').classList.add('visible');
+    showToast('✓ Short link ready!');
+  }catch(e){
+    showToast('Could not shorten link — try bit.ly or tinyurl.com manually');
+  }
+  btn.disabled=false;
+  btn.innerHTML='✂ Shorten';
+});
+
+document.getElementById('shortCopyBtn').addEventListener('click',()=>{
+  const short=document.getElementById('shortUrlText').textContent;
+  navigator.clipboard.writeText(short).then(()=>{
+    const btn=document.getElementById('shortCopyBtn');
+    btn.textContent='Copied!';btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied');},2000);
+  });
+});
+
+function doPreview(){
+  const data=buildShareData();
+  if(!data.length){showToast('Add at least one movie with a title');return;}
+  showViewer(data,true);
+}
+document.getElementById('previewBtn')?.addEventListener('click', doPreview);
+document.getElementById('previewBtn2')?.addEventListener('click', doPreview);
+
+/* ═══════════════════════════════════════════
+   VIEWER / CAROUSEL
+═══════════════════════════════════════════ */
+const POSITIONS=[
+  {dx:0, dy:0,  scale:1,    rot:0,  z:5,opacity:1   },
+  {dx:28,dy:18, scale:0.97, rot:6,  z:4,opacity:0.95},
+  {dx:52,dy:34, scale:0.94, rot:13, z:3,opacity:0.90},
+  {dx:-28,dy:18,scale:0.97, rot:-6, z:4,opacity:0.95},
+  {dx:-52,dy:34,scale:0.94, rot:-13,z:3,opacity:0.90},
+];
+
+const SPRING='all 0.6s cubic-bezier(0.34,1.56,0.64,1)';
+const DRAG_T='all 0.08s linear';
+
+let viewCards=[];
+let cardEls=[];
+let descEls=[];
+let dotEls=[];
+let current=0;
+let N=0;
+
+function enableT(){cardEls.forEach(el=>el.style.transition=SPRING);}
+function dragT()  {cardEls.forEach(el=>el.style.transition=DRAG_T);}
+
+function updateGlow(card){
+  const orb=document.getElementById('glowOrb');
+  if(orb) orb.style.background=`radial-gradient(circle,${card.glowColor} 0%,transparent 70%)`;
+}
+function updateDesc(idx){
+  descEls.forEach((el,i)=>el.classList.toggle('hidden',i!==idx));
+}
+
+function layout(){
+  cardEls.forEach((el,i)=>{
+    const off=((i-current)%N+N)%N;
+    const p=POSITIONS[off]||{dx:0,dy:44,scale:0.91,rot:18,z:1,opacity:0.85};
+    el.style.transform=`translate(calc(-50% + ${p.dx}px),calc(-50% + ${p.dy}px)) scale(${p.scale}) rotate(${p.rot}deg)`;
+    el.style.zIndex=p.z;el.style.opacity=p.opacity;
+  });
+  dotEls.forEach((d,i)=>d.classList.toggle('active',i===current));
+}
+
+function goTo(i){
+  const prev=current;
+  current=((i)%N+N)%N;
+  if(current!==prev){
+    startBgTransition(viewCards[current].bg||viewCards[current].bgColors||['#1a1a2e','#16213e','#0f3460']);
+    updateGlow({glowColor: viewCards[current].gl||viewCards[current].glowColor||'rgb(60,80,160)'});
+    updateDesc(current);
+  }
+  enableT();layout();
+}
+
+/* drag */
+let dragStartX=0,dragStartTime=0,dragging=false,dragDeltaX=0;
+const SWIPE_THRESHOLD=40,VEL_THRESHOLD=0.3;
+
+function onDragStart(x){dragStartX=x;dragStartTime=Date.now();dragging=true;dragDeltaX=0;dragT();}
+function onDragMove(x){if(!dragging)return;dragDeltaX=x-dragStartX;applyDrag(dragDeltaX);}
+function onDragEnd(x){
+  if(!dragging)return;dragging=false;
+  dragDeltaX=x-dragStartX;
+  const vel=Math.abs(dragDeltaX)/(Date.now()-dragStartTime);
+  const advance=Math.abs(dragDeltaX)>SWIPE_THRESHOLD||vel>VEL_THRESHOLD;
+  if(advance){
+    current=((current+(dragDeltaX<0?1:-1))%N+N)%N;
+    startBgTransition(viewCards[current].bg||viewCards[current].bgColors||['#1a1a2e','#16213e','#0f3460']);
+    updateGlow({glowColor: viewCards[current].gl||viewCards[current].glowColor||'rgb(60,80,160)'});
+    updateDesc(current);
+    dotEls.forEach((d,i)=>d.classList.toggle('active',i===current));
+  }
+  enableT();layout();
+}
+
+function eio(t){return t<0.5?2*t*t:-1+(4-2*t)*t;}
+function applyDrag(dx){
+  const raw=Math.max(-1,Math.min(1,dx/150));
+  const sign=raw<0?-1:1;const t=eio(Math.abs(raw));
+  cardEls.forEach((el,i)=>{
+    const off=((i-current)%N+N)%N;
+    const cur=POSITIONS[off]||{dx:0,dy:44,scale:0.91,rot:18,z:1,opacity:0.85};
+    const nOff=sign<0?((off-1)%N+N)%N:((off+1)%N+N)%N;
+    const nxt=POSITIONS[nOff]||{dx:0,dy:44,scale:0.91,rot:18,z:1,opacity:0.85};
+    let bDx=cur.dx+(nxt.dx-cur.dx)*t,bDy=cur.dy+(nxt.dy-cur.dy)*t;
+    let bSc=cur.scale+(nxt.scale-cur.scale)*t,bRo=cur.rot+(nxt.rot-cur.rot)*t;
+    let bOp=cur.opacity+(nxt.opacity-cur.opacity)*t;
+    if(off===0){bSc+=Math.sin(t*Math.PI)*0.04;bRo+=sign*Math.sin(t*Math.PI)*6;bDy+=Math.sin(t*Math.PI)*-8;}
+    el.style.transform=`translate(calc(-50% + ${bDx}px),calc(-50% + ${bDy}px)) scale(${bSc}) rotate(${bRo}deg)`;
+    el.style.zIndex=cur.z;el.style.opacity=bOp;
+  });
+}
+
+function showViewer(data,showBack){
+  viewCards=data;
+  current=0;
+  N=data.length;
+
+  const track=document.getElementById('track');
+  const descWrap=document.getElementById('descWrap');
+  const dotsEl=document.getElementById('dots');
+  track.innerHTML='';descWrap.innerHTML='';dotsEl.innerHTML='';
+  cardEls=[];descEls=[];dotEls=[];
+
+  if(!N){
+    track.innerHTML='<div class="empty-state"><span class="icon">🎬</span>No movies added yet.</div>';
+  }
+
+  // Build cards
+  data.forEach((m,i)=>{
+    const card=document.createElement('div');
+    card.className='card';
+
+    const posterHTML=m.p
+      ?`<img src="${m.p}" alt="${m.t}" crossorigin="anonymous" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.parentElement.innerHTML='<div class=\\'no-poster\\'><span>🎬</span><span>${m.t}</span></div>'">`
+      :`<div class="no-poster"><span>🎬</span><span>${m.t}</span></div>`;
+
+    const trailerLink=m.tr||YT_SEARCH(m.t);
+
+    card.innerHTML=`<div class="card-inner">
+      <div class="card-poster">${posterHTML}</div>
+      <div class="card-glass"></div>
+      <div class="card-label">
+        <div class="card-year">${m.y||''}</div>
+        <div class="card-title">${m.t}</div>
+      </div>
+      <a class="card-play" href="${trailerLink}" target="_blank" rel="noopener" title="Watch trailer" aria-label="Watch trailer">▶</a>
+      <div class="card-rim"></div>
+    </div>`;
+
+    // click to go to, but allow trailer link to work
+    card.addEventListener('click',(e)=>{if(e.target.closest('.card-play'))return;goTo(i);});
+    track.appendChild(card);
+    cardEls.push(card);
+  });
+
+  // Build descriptions
+  data.forEach((m,i)=>{
+    const el=document.createElement('div');
+    el.className='card-desc'+(i===0?'':' hidden');
+    const trailerLink=YT_SEARCH(m.t||m.tr||'');
+    el.innerHTML=`<div class="card-desc-title">${m.t}</div>
+      <div class="card-desc-body">${m.d||'No description provided.'}</div>
+      <a class="card-desc-trailer" href="${trailerLink}" target="_blank" rel="noopener">▶ Watch Trailer</a>`;
+    descWrap.appendChild(el);
+    descEls.push(el);
+  });
+
+  // Build dots
+  data.forEach((_,i)=>{
+    const d=document.createElement('button');
+    d.className='dot'+(i===0?' active':'');
+    d.setAttribute('role','tab');d.setAttribute('aria-label',`Movie ${i+1}`);
+    d.addEventListener('click',()=>goTo(i));
+    dotsEl.appendChild(d);
+    dotEls.push(d);
+  });
+
+  // Touch/mouse
+  const trackEl=document.getElementById('track');
+  trackEl.addEventListener('touchstart',e=>onDragStart(e.touches[0].clientX),{passive:true});
+  trackEl.addEventListener('touchmove', e=>onDragMove(e.touches[0].clientX), {passive:true});
+  trackEl.addEventListener('touchend',  e=>onDragEnd(e.changedTouches[0].clientX));
+  trackEl.addEventListener('touchcancel',e=>onDragEnd(e.changedTouches[0].clientX));
+  trackEl.addEventListener('mousedown', e=>onDragStart(e.clientX));
+  window.addEventListener('mousemove', e=>{if(dragging)onDragMove(e.clientX);});
+  window.addEventListener('mouseup',   e=>{if(dragging)onDragEnd(e.clientX);});
+
+  document.getElementById('backBtn').classList.toggle('hidden',!showBack);
+  document.getElementById('editor-page').classList.remove('active');
+  document.getElementById('viewer-page').classList.add('active');
+
+  if(N>0){
+    startBgTransition(data[0].bg||data[0].bgColors||['#1a1a2e','#16213e','#0f3460']);
+    updateGlow({glowColor: data[0].gl||data[0].glowColor||'rgb(60,80,160)'});
+    updateDesc(0);
+    layout();
+  }
+}
+
+document.getElementById('backBtn').addEventListener('click',()=>{
+  document.getElementById('viewer-page').classList.remove('active');
+  document.getElementById('editor-page').classList.add('active');
+  startBgTransition(['#0a0a0f','#0a0a0f','#0a0a0f']);
+});
+
+document.getElementById('prevBtn').addEventListener('click',()=>goTo(current-1));
+document.getElementById('nextBtn').addEventListener('click',()=>goTo(current+1));
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') goTo(current-1);
+  if(e.key==='ArrowRight')goTo(current+1);
+});
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+/* ═══════════════════════════════════════════
+   LOAD FROM HASH (shareable link)
+═══════════════════════════════════════════ */
+function loadFromHash(){
+  const hash=location.hash;
+  if(hash.startsWith('#view=')){
+    try{
+      const encoded=hash.slice(6);
+      const data=JSON.parse(decodeURIComponent(escape(atob(encoded))));
+      showViewer(data,false); // no back button for shared links
+    }catch(e){showToast('Invalid share link');}
+  }
+}
+loadFromHash();
+window.addEventListener('hashchange',loadFromHash);
+</script>
+</body>
+</html>
